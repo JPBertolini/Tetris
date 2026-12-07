@@ -296,7 +296,8 @@
                 <span>Sig</span>
                 <canvas id="next-canvas" width="28" height="28"></canvas>
             </div>
-            <button type="button" id="btn-sound" class="hud-btn" onclick="toggleSound()" aria-label="Sonido">🔊</button>
+            <button type="button" id="btn-music" class="hud-btn" onclick="toggleMusic()" aria-label="Música">🎵</button>
+            <button type="button" id="btn-sound" class="hud-btn" onclick="toggleSound()" aria-label="Efectos de sonido">🔊</button>
             <button type="button" id="btn-pause" class="hud-btn" onclick="togglePause()" aria-label="Pausa">⏸</button>
         </div>
     </header>
@@ -346,21 +347,114 @@
         };
 
         // ==========================================
-        // SINTETIZADOR DE SONIDO WEB AUDIO API
+        // AUDIO: MÚSICA (track-1.mp3) + SFX (sintetizador)
         // ==========================================
+        const MUSIC_TRACK_URL = 'track-1.mp3';
+        const MUSIC_GAIN = 0.32;
+
         let audioCtx = null;
         let soundEnabled = true;
+        let musicEnabled = localStorage.getItem('tetris_music_v1') !== '0';
+
+        let musicBuffer = null;
+        let musicSource = null;
+        let musicGainNode = null;
+        let musicLoadPromise = null;
 
         function initAudio() {
             try {
                 if (!audioCtx) {
                     const AC = window.AudioContext || window.webkitAudioContext;
-                    if (AC) audioCtx = new AC();
+                    if (AC) {
+                        audioCtx = new AC();
+                        musicGainNode = audioCtx.createGain();
+                        musicGainNode.gain.value = MUSIC_GAIN;
+                        musicGainNode.connect(audioCtx.destination);
+                    }
                 }
                 if (audioCtx && audioCtx.state === 'suspended') {
                     audioCtx.resume().catch(() => {});
                 }
             } catch (e) {}
+        }
+
+        function ensureMusicLoaded() {
+            if (musicBuffer) return Promise.resolve(musicBuffer);
+            if (musicLoadPromise) return musicLoadPromise;
+            initAudio();
+            if (!audioCtx) return Promise.reject(new Error('No AudioContext'));
+            musicLoadPromise = fetch(MUSIC_TRACK_URL)
+                .then((res) => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.arrayBuffer();
+                })
+                .then((ab) => audioCtx.decodeAudioData(ab))
+                .then((buf) => {
+                    musicBuffer = buf;
+                    return buf;
+                })
+                .catch((err) => {
+                    musicLoadPromise = null;
+                    console.warn('No se pudo cargar la música:', err);
+                    throw err;
+                });
+            return musicLoadPromise;
+        }
+
+        function stopMusic() {
+            if (!musicSource) return;
+            musicSource.onended = null;
+            try {
+                musicSource.stop();
+            } catch (e) {}
+            try {
+                musicSource.disconnect();
+            } catch (e) {}
+            musicSource = null;
+        }
+
+        function startMusic() {
+            if (!musicEnabled || !musicBuffer || !audioCtx) return;
+            stopMusic();
+            musicSource = audioCtx.createBufferSource();
+            musicSource.buffer = musicBuffer;
+            musicSource.loop = true;
+            musicSource.connect(musicGainNode);
+            musicSource.start(0);
+        }
+
+        function syncMusicPlayback() {
+            if (!musicEnabled || !musicBuffer) {
+                stopMusic();
+                return;
+            }
+            if (gameState === 'PLAYING') {
+                if (!musicSource) startMusic();
+            } else {
+                stopMusic();
+            }
+        }
+
+        function updateMusicButton() {
+            const btn = document.getElementById('btn-music');
+            if (btn) {
+                btn.textContent = musicEnabled ? '🎵' : '🔕';
+                btn.style.opacity = musicEnabled ? '1' : '0.85';
+                btn.title = musicEnabled ? 'Música: activada' : 'Música: desactivada';
+            }
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            localStorage.setItem('tetris_music_v1', musicEnabled ? '1' : '0');
+            updateMusicButton();
+            if (musicEnabled) {
+                ensureMusicLoaded()
+                    .then(() => syncMusicPlayback())
+                    .catch(() => {});
+            } else {
+                stopMusic();
+            }
         }
 
         function playTone(freq, type, duration, vol = 0.08, slideFreq = null) {
@@ -528,6 +622,9 @@
             setTimeout(() => { isStarting = false; }, 200);
 
             initAudio();
+            ensureMusicLoaded()
+                .then(() => syncMusicPlayback())
+                .catch(() => {});
             grid = createGrid();
             bag = [];
             score = 0;
@@ -553,6 +650,7 @@
             document.getElementById('overlay-start').classList.toggle('hidden', state !== 'START');
             document.getElementById('overlay-pause').classList.toggle('hidden', state !== 'PAUSED');
             document.getElementById('overlay-gameover').classList.toggle('hidden', state !== 'GAMEOVER');
+            syncMusicPlayback();
         }
 
         function togglePause() {
@@ -1132,6 +1230,7 @@
         currentPiece = nextFromBag();
         nextPiece = nextFromBag();
         resizeBoard();
+        updateMusicButton();
         lastTime = performance.now();
         requestAnimationFrame(gameLoop);
     </script>
