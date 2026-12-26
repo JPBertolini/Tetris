@@ -14,17 +14,33 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        :root {
+            --accent: #00d4ff;
+            --accent-glow: rgba(0, 212, 255, 0.34);
+            --accent-border: rgba(0, 212, 255, 0.28);
+        }
+
         html, body {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background: #0b0e14;
+            background: #020306;
             color: #f1f5f9;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             user-select: none;
             -webkit-user-select: none;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            display: block;
         }
 
         button {
@@ -44,20 +60,21 @@
             left: 0;
             width: 100vw;
             height: 44px;
-            background: rgba(11, 14, 20, 0.92);
-            border-bottom: 1px solid rgba(0, 240, 255, 0.25);
+            background: rgba(4, 6, 11, 0.82);
+            border-bottom: 1px solid var(--accent-border);
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 0 8px;
             z-index: 500;
-            backdrop-filter: blur(6px);
+            backdrop-filter: blur(8px);
+            transition: border-color 0.35s ease;
         }
 
         .hud-stats {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
         }
 
         .stat-box {
@@ -87,7 +104,7 @@
         .hud-right {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
 
         .next-box {
@@ -115,21 +132,39 @@
         }
 
         .hud-btn {
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
             border-radius: 6px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(0, 240, 255, 0.25);
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--accent-border);
             color: #f8fafc;
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 14px;
+            transition: border-color 0.3s ease, background 0.2s ease, transform 0.1s ease;
+        }
+
+        .hud-btn svg {
+            width: 17px;
+            height: 17px;
+            display: block;
+            pointer-events: none;
         }
 
         .hud-btn:active {
             transform: scale(0.92);
             background: rgba(0, 240, 255, 0.2);
+        }
+
+        @media (max-width: 390px) {
+            .top-hud { padding: 0 6px; }
+            .hud-stats { gap: 7px; }
+            .stat-val { font-size: 13px; }
+            .hud-right { gap: 4px; }
+            .hud-btn { width: 29px; height: 29px; font-size: 13px; }
+            .next-box { height: 29px; padding: 2px 4px; }
+            .next-box span { display: none; }
         }
 
         /* Contenedor principal del tablero estático y sin sacudidas */
@@ -144,18 +179,47 @@
             align-items: flex-start;
             justify-content: center;
             overflow: hidden;
-            background: #05070b;
+            background: transparent;
+            z-index: 1;
             transform: none !important;
         }
 
         #game-canvas {
             display: block;
-            background: #090d16;
-            border: 2px solid #00f0ff;
+            background: transparent;
+            border: 2px solid var(--accent);
             border-radius: 6px;
-            box-shadow: 0 0 12px rgba(0, 240, 255, 0.35), inset 0 0 14px rgba(0, 240, 255, 0.12);
+            box-shadow: 0 0 16px var(--accent-glow), inset 0 0 18px rgba(0, 0, 0, 0.65);
             touch-action: none;
             transform: none !important;
+            transition: border-color 0.35s ease, box-shadow 0.35s ease;
+        }
+
+        .bg-toast {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(3, 6, 12, 0.9);
+            border: 1px solid var(--accent);
+            box-shadow: 0 0 14px var(--accent-glow);
+            color: #e2e8f0;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            z-index: 600;
+            white-space: nowrap;
+        }
+
+        .bg-toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
         }
 
         /* Overlays con máxima prioridad */
@@ -274,6 +338,9 @@
 </head>
 <body>
 
+    <!-- Fondo Cyberpunk de Circuitos -->
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
     <!-- Panel Superior Compacto -->
     <header class="top-hud">
         <div class="hud-stats">
@@ -296,6 +363,13 @@
                 <span>Sig</span>
                 <canvas id="next-canvas" width="28" height="28"></canvas>
             </div>
+            <button type="button" id="btn-bg" class="hud-btn" onclick="cycleBackground()" aria-label="Cambiar fondo circuito" title="Fondo circuito">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="7" y="7" width="10" height="10" rx="2"/>
+                    <rect x="10" y="10" width="4" height="4" fill="currentColor" stroke="none"/>
+                    <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>
+                </svg>
+            </button>
             <button type="button" id="btn-music" class="hud-btn" onclick="toggleMusic()" aria-label="Música">🎵</button>
             <button type="button" id="btn-sound" class="hud-btn" onclick="toggleSound()" aria-label="Efectos de sonido">🔊</button>
             <button type="button" id="btn-pause" class="hud-btn" onclick="togglePause()" aria-label="Pausa">⏸</button>
@@ -304,6 +378,7 @@
 
     <!-- Área de Juego Ancho Completo -->
     <main class="game-container" id="game-container">
+        <div id="bg-toast" class="bg-toast" aria-live="polite"></div>
         <canvas id="game-canvas"></canvas>
     </main>
 
@@ -478,22 +553,692 @@
             } catch (e) {}
         }
 
+        function playPulverizeNoise(linesCount) {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+            try {
+                const duration = Math.min(0.32, 0.16 + linesCount * 0.035);
+                const sampleRate = audioCtx.sampleRate;
+                const frameCount = Math.floor(sampleRate * duration);
+                const buffer = audioCtx.createBuffer(1, frameCount, sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < frameCount; i++) {
+                    const env = Math.pow(1 - i / frameCount, 1.8);
+                    data[i] = (Math.random() * 2 - 1) * env;
+                }
+
+                const src = audioCtx.createBufferSource();
+                src.buffer = buffer;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.Q.value = 1.4;
+                filter.frequency.setValueAtTime(2800 + linesCount * 320, audioCtx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(620, audioCtx.currentTime + duration);
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.11 + linesCount * 0.015, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                src.start();
+                src.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
         const SFX = {
             move: () => playTone(260, 'triangle', 0.04, 0.05),
             rotate: () => playTone(460, 'sine', 0.07, 0.07, 620),
             softDrop: () => playTone(180, 'sine', 0.03, 0.04),
             hardDrop: () => playTone(160, 'sawtooth', 0.12, 0.1, 55),
             lock: () => playTone(130, 'triangle', 0.06, 0.07),
-            clear: (lines) => {
-                const base = 440 + lines * 110;
-                playTone(base, 'square', 0.1, 0.08);
-                setTimeout(() => playTone(base * 1.25, 'square', 0.14, 0.08), 70);
+            clear: (linesCount) => {
+                playPulverizeNoise(linesCount);
+                const base = 440 + linesCount * 95;
+                playTone(base, 'triangle', 0.09, 0.08, base * 1.12);
+                setTimeout(() => playTone(base * 1.25, 'square', 0.11, 0.065), 55);
+                if (linesCount >= 2) {
+                    setTimeout(() => playTone(base * 1.5, 'triangle', 0.13, 0.075), 115);
+                }
+                if (linesCount >= 4) {
+                    setTimeout(() => playTone(base * 2, 'sine', 0.2, 0.09), 175);
+                }
             },
             gameOver: () => {
                 playTone(300, 'sawtooth', 0.2, 0.09, 180);
                 setTimeout(() => playTone(180, 'sawtooth', 0.35, 0.09, 90), 210);
             }
         };
+
+        // ==========================================
+        // FONDOS CYBERPUNK DE CIRCUITOS (NEGRO + CIRCUITOS OSCUROS)
+        // ==========================================
+        const BG_THEMES = [
+            {
+                id: 'cyber-blue',
+                name: 'Azul Oscuro',
+                seed: 104729,
+                style: 'motherboard',
+                bg: '#020408',
+                bgGrad: '#061020',
+                dot: 'rgba(26, 79, 143, 0.14)',
+                traceDim: '#091b33',
+                traceMid: '#0f2f59',
+                traceBright: '#194a85',
+                chipFill: '#040a14',
+                chipBorder: '#143c6e',
+                chipDetail: '#0c274a',
+                pulse: '#1d9bf0',
+                pulseCore: '#7dd3fc',
+                accent: '#00d4ff',
+                accentGlow: 'rgba(0, 212, 255, 0.34)',
+                accentBorder: 'rgba(0, 212, 255, 0.30)',
+                gridLine: 'rgba(14, 165, 233, 0.13)',
+                innerFrame: 'rgba(0, 212, 255, 0.42)',
+                corner: '#67e8f9',
+                boardVeil: 'rgba(2, 5, 11, 0.46)'
+            },
+            {
+                id: 'dark-grey',
+                name: 'Gris Carbón',
+                seed: 224737,
+                style: 'industrial',
+                bg: '#030305',
+                bgGrad: '#0c0d12',
+                dot: 'rgba(100, 116, 139, 0.13)',
+                traceDim: '#161920',
+                traceMid: '#242934',
+                traceBright: '#394152',
+                chipFill: '#08090d',
+                chipBorder: '#313847',
+                chipDetail: '#1e232e',
+                pulse: '#64748b',
+                pulseCore: '#cbd5e1',
+                accent: '#94a3b8',
+                accentGlow: 'rgba(148, 163, 184, 0.28)',
+                accentBorder: 'rgba(148, 163, 184, 0.30)',
+                gridLine: 'rgba(148, 163, 184, 0.12)',
+                innerFrame: 'rgba(148, 163, 184, 0.40)',
+                corner: '#e2e8f0',
+                boardVeil: 'rgba(4, 4, 7, 0.48)'
+            },
+            {
+                id: 'dark-violet',
+                name: 'Violeta Oscuro',
+                seed: 350377,
+                style: 'neural',
+                bg: '#030207',
+                bgGrad: '#0e071c',
+                dot: 'rgba(124, 58, 237, 0.14)',
+                traceDim: '#190d33',
+                traceMid: '#2b1657',
+                traceBright: '#462287',
+                chipFill: '#090414',
+                chipBorder: '#381b6e',
+                chipDetail: '#231047',
+                pulse: '#8b5cf6',
+                pulseCore: '#ddd6fe',
+                accent: '#a855f7',
+                accentGlow: 'rgba(168, 85, 247, 0.34)',
+                accentBorder: 'rgba(168, 85, 247, 0.32)',
+                gridLine: 'rgba(168, 85, 247, 0.13)',
+                innerFrame: 'rgba(168, 85, 247, 0.42)',
+                corner: '#e9d5ff',
+                boardVeil: 'rgba(5, 3, 12, 0.46)'
+            },
+            {
+                id: 'dark-teal',
+                name: 'Verde Matrix',
+                seed: 479909,
+                style: 'matrix',
+                bg: '#020504',
+                bgGrad: '#061510',
+                dot: 'rgba(16, 185, 129, 0.13)',
+                traceDim: '#07241c',
+                traceMid: '#0e3d31',
+                traceBright: '#16614d',
+                chipFill: '#040e0b',
+                chipBorder: '#124f3f',
+                chipDetail: '#0a3026',
+                pulse: '#10b981',
+                pulseCore: '#a7f3d0',
+                accent: '#10b981',
+                accentGlow: 'rgba(16, 185, 129, 0.32)',
+                accentBorder: 'rgba(16, 185, 129, 0.30)',
+                gridLine: 'rgba(16, 185, 129, 0.12)',
+                innerFrame: 'rgba(16, 185, 129, 0.40)',
+                corner: '#6ee7b7',
+                boardVeil: 'rgba(2, 8, 6, 0.46)'
+            },
+            {
+                id: 'dark-crimson',
+                name: 'Rojo Cyber',
+                seed: 611953,
+                style: 'nightrunner',
+                bg: '#050203',
+                bgGrad: '#14050a',
+                dot: 'rgba(225, 29, 72, 0.13)',
+                traceDim: '#290912',
+                traceMid: '#45101f',
+                traceBright: '#6b1830',
+                chipFill: '#0e0307',
+                chipBorder: '#571427',
+                chipDetail: '#330b17',
+                pulse: '#e11d48',
+                pulseCore: '#fda4af',
+                accent: '#f43f5e',
+                accentGlow: 'rgba(244, 63, 94, 0.32)',
+                accentBorder: 'rgba(244, 63, 94, 0.30)',
+                gridLine: 'rgba(244, 63, 94, 0.12)',
+                innerFrame: 'rgba(244, 63, 94, 0.40)',
+                corner: '#fda4af',
+                boardVeil: 'rgba(9, 2, 5, 0.46)'
+            }
+        ];
+
+        const BG_MODES = [...BG_THEMES.map(t => t.id), 'auto'];
+        let bgMode = localStorage.getItem('tetris_bg_theme_v1') || 'cyber-blue';
+        if (!BG_MODES.includes(bgMode)) bgMode = 'cyber-blue';
+
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const bgStaticCanvas = document.createElement('canvas');
+        const bgStaticCtx = bgStaticCanvas.getContext('2d');
+
+        let bgWidth = 0;
+        let bgHeight = 0;
+        let bgCircuitPaths = [];
+        let bgPulses = [];
+        let bgLastRenderedThemeId = null;
+        let bgToastTimer = null;
+
+        function createSeededRng(seed) {
+            let s = seed >>> 0;
+            return function() {
+                s = (s + 0x6D2B79F5) >>> 0;
+                let t = Math.imul(s ^ (s >>> 15), 1 | s);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function getActiveTheme() {
+            if (bgMode === 'auto') {
+                return BG_THEMES[(Math.max(1, level) - 1) % BG_THEMES.length];
+            }
+            return BG_THEMES.find(t => t.id === bgMode) || BG_THEMES[0];
+        }
+
+        function applyThemeAccents() {
+            const theme = getActiveTheme();
+            const root = document.documentElement.style;
+            root.setProperty('--accent', theme.accent);
+            root.setProperty('--accent-glow', theme.accentGlow);
+            root.setProperty('--accent-border', theme.accentBorder);
+
+            const bgBtn = document.getElementById('btn-bg');
+            if (bgBtn) {
+                bgBtn.style.color = theme.corner;
+                const label = bgMode === 'auto' ? `Auto (${theme.name})` : theme.name;
+                bgBtn.title = 'Fondo circuito: ' + label;
+            }
+        }
+
+        function showBgToast(text) {
+            const toast = document.getElementById('bg-toast');
+            if (!toast) return;
+            toast.textContent = text;
+            toast.classList.add('visible');
+            if (bgToastTimer) clearTimeout(bgToastTimer);
+            bgToastTimer = setTimeout(() => {
+                toast.classList.remove('visible');
+            }, 1650);
+        }
+
+        function cycleBackground() {
+            const bgBtn = document.getElementById('btn-bg');
+            if (bgBtn) bgBtn.blur();
+            const idx = BG_MODES.indexOf(bgMode);
+            bgMode = BG_MODES[(idx + 1) % BG_MODES.length];
+            localStorage.setItem('tetris_bg_theme_v1', bgMode);
+            const theme = getActiveTheme();
+            applyThemeAccents();
+            rebuildBackgroundCircuit(true);
+            draw();
+            const label = bgMode === 'auto'
+                ? `CIRCUITO // AUTO (${theme.name})`
+                : `CIRCUITO // ${theme.name}`;
+            showBgToast(label);
+            if (soundEnabled) playTone(520, 'sine', 0.05, 0.04, 680);
+        }
+
+        function syncAutoBackground() {
+            if (bgMode !== 'auto') return;
+            const theme = getActiveTheme();
+            if (theme.id !== bgLastRenderedThemeId) {
+                applyThemeAccents();
+                rebuildBackgroundCircuit(true);
+                showBgToast(`CIRCUITO // ${theme.name}`);
+            }
+        }
+
+        function spawnBgPulse(isSurge = false) {
+            if (bgCircuitPaths.length === 0) return null;
+            const pathIdx = Math.floor(Math.random() * bgCircuitPaths.length);
+            const path = bgCircuitPaths[pathIdx];
+            if (!path || path.totalLen < 40) return null;
+            const dir = Math.random() < 0.5 ? 1 : -1;
+            return {
+                pathIdx,
+                dist: dir === 1 ? 0 : path.totalLen,
+                dir,
+                speed: isSurge ? (190 + Math.random() * 140) : (55 + Math.random() * 65),
+                tailLen: isSurge ? (60 + Math.random() * 45) : (32 + Math.random() * 38),
+                alpha: isSurge ? 0.85 : (0.32 + Math.random() * 0.28),
+                isSurge
+            };
+        }
+
+        function triggerCircuitSurge(clearedCount) {
+            const extra = Math.min(8, 2 + clearedCount * 2);
+            for (let i = 0; i < extra; i++) {
+                const p = spawnBgPulse(true);
+                if (p) bgPulses.push(p);
+            }
+            if (bgPulses.length > 34) {
+                bgPulses.splice(0, bgPulses.length - 34);
+            }
+        }
+
+        function samplePolyline(path, dist) {
+            const clamped = Math.max(0, Math.min(path.totalLen, dist));
+            const pts = path.points;
+            const cum = path.cumLens;
+            for (let i = 0; i < cum.length - 1; i++) {
+                if (clamped <= cum[i + 1] || i === cum.length - 2) {
+                    const segLen = cum[i + 1] - cum[i] || 1;
+                    const t = (clamped - cum[i]) / segLen;
+                    return {
+                        x: pts[i].x + (pts[i + 1].x - pts[i].x) * t,
+                        y: pts[i].y + (pts[i + 1].y - pts[i].y) * t
+                    };
+                }
+            }
+            return pts[pts.length - 1];
+        }
+
+        function rebuildBackgroundCircuit(force = false) {
+            const theme = getActiveTheme();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            if (!force && w === bgWidth && h === bgHeight && bgLastRenderedThemeId === theme.id) {
+                return;
+            }
+
+            bgWidth = w;
+            bgHeight = h;
+            bgLastRenderedThemeId = theme.id;
+
+            bgCanvas.width = Math.round(w * dpr);
+            bgCanvas.height = Math.round(h * dpr);
+            bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            bgStaticCanvas.width = Math.round(w * dpr);
+            bgStaticCanvas.height = Math.round(h * dpr);
+            bgStaticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const sctx = bgStaticCtx;
+            const rng = createSeededRng(theme.seed ^ (Math.round(w / 40) * 7919) ^ (Math.round(h / 40) * 104729));
+
+            // 1. Fondo negro principal con profundidad radial muy oscura
+            sctx.fillStyle = theme.bg;
+            sctx.fillRect(0, 0, w, h);
+
+            const radGrad = sctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+            radGrad.addColorStop(0, theme.bgGrad);
+            radGrad.addColorStop(0.65, theme.bg);
+            radGrad.addColorStop(1, '#010102');
+            sctx.fillStyle = radGrad;
+            sctx.fillRect(0, 0, w, h);
+
+            // 2. Matriz sutil de micropuntos PCB
+            const step = w > 900 ? 28 : 24;
+            const cols = Math.ceil(w / step) + 1;
+            const rows = Math.ceil(h / step) + 1;
+
+            sctx.fillStyle = theme.dot;
+            for (let gy = 1; gy < rows; gy += 2) {
+                for (let gx = 1; gx < cols; gx += 2) {
+                    sctx.fillRect(gx * step - 0.75, gy * step - 0.75, 1.5, 1.5);
+                }
+            }
+
+            const occupied = new Uint8Array(cols * rows);
+            const cellIdx = (gx, gy) => gy * cols + gx;
+            const inBounds = (gx, gy) => gx >= 0 && gx < cols && gy >= 0 && gy < rows;
+
+            // 3. Microchips IC oscuros con pines metálicos
+            const chipCount = Math.max(6, Math.min(16, Math.floor((w * h) / 72000)));
+            const chips = [];
+            for (let i = 0; i < chipCount * 4 && chips.length < chipCount; i++) {
+                const cw = (theme.style === 'industrial' ? 3 : 2) + Math.floor(rng() * 3);
+                const ch = 2 + Math.floor(rng() * 3);
+                const gx = 1 + Math.floor(rng() * Math.max(1, cols - cw - 2));
+                const gy = 2 + Math.floor(rng() * Math.max(1, rows - ch - 3));
+
+                let clear = true;
+                for (let ry = gy - 1; ry <= gy + ch && clear; ry++) {
+                    for (let rx = gx - 1; rx <= gx + cw; rx++) {
+                        if (inBounds(rx, ry) && occupied[cellIdx(rx, ry)]) {
+                            clear = false;
+                            break;
+                        }
+                    }
+                }
+                if (!clear) continue;
+
+                for (let ry = gy; ry < gy + ch; ry++) {
+                    for (let rx = gx; rx < gx + cw; rx++) {
+                        if (inBounds(rx, ry)) occupied[cellIdx(rx, ry)] = 1;
+                    }
+                }
+                chips.push({ gx, gy, cw, ch });
+            }
+
+            // 4. Trazos de circuito PCB con giros ortogonales y diagonales de 45°
+            const dirs = [
+                [1, 0], [-1, 0], [0, 1], [0, -1],
+                [1, 1], [1, -1], [-1, 1], [-1, -1]
+            ];
+            const cardinals = [0, 1, 2, 3];
+            const diagonals = [4, 5, 6, 7];
+
+            const traceTarget = Math.max(42, Math.min(130, Math.floor((w * h) / 10500)));
+            const rawTraces = [];
+
+            for (let t = 0; t < traceTarget * 2 && rawTraces.length < traceTarget; t++) {
+                const startX = Math.floor(rng() * cols);
+                const startY = Math.floor(rng() * rows);
+                if (!inBounds(startX, startY) || occupied[cellIdx(startX, startY)]) continue;
+
+                let cx = startX;
+                let cy = startY;
+                let dirIdx = theme.style === 'matrix'
+                    ? (rng() < 0.7 ? (rng() < 0.5 ? 2 : 3) : (rng() < 0.5 ? 0 : 1))
+                    : cardinals[Math.floor(rng() * cardinals.length)];
+
+                const pts = [{ x: cx * step, y: cy * step }];
+                occupied[cellIdx(cx, cy)] = 1;
+
+                const segs = 3 + Math.floor(rng() * 5);
+                for (let s = 0; s < segs; s++) {
+                    const [dx, dy] = dirs[dirIdx];
+                    const isDiag = dx !== 0 && dy !== 0;
+                    const len = isDiag ? (1 + Math.floor(rng() * 2)) : (2 + Math.floor(rng() * 5));
+                    let moved = 0;
+
+                    for (let k = 0; k < len; k++) {
+                        const nx = cx + dx;
+                        const ny = cy + dy;
+                        if (!inBounds(nx, ny) || occupied[cellIdx(nx, ny)]) break;
+                        cx = nx;
+                        cy = ny;
+                        occupied[cellIdx(cx, cy)] = 1;
+                        moved++;
+                    }
+
+                    if (moved > 0) {
+                        pts.push({ x: cx * step, y: cy * step });
+                    }
+
+                    // Elegir siguiente dirección con estética PCB (giro de 45° o 90°)
+                    if (isDiag) {
+                        dirIdx = rng() < 0.5 ? (dx > 0 ? 0 : 1) : (dy > 0 ? 2 : 3);
+                    } else if (theme.style === 'matrix' && rng() < 0.65) {
+                        dirIdx = (dirIdx < 2) ? (rng() < 0.5 ? 2 : 3) : (rng() < 0.5 ? 0 : 1);
+                    } else {
+                        const useDiag = rng() < (theme.style === 'neural' || theme.style === 'nightrunner' ? 0.68 : 0.48);
+                        if (useDiag) {
+                            dirIdx = diagonals[Math.floor(rng() * diagonals.length)];
+                        } else {
+                            dirIdx = (dirIdx < 2) ? (rng() < 0.5 ? 2 : 3) : (rng() < 0.5 ? 0 : 1);
+                        }
+                    }
+                }
+
+                if (pts.length >= 2) {
+                    let totalLen = 0;
+                    const cumLens = [0];
+                    for (let i = 1; i < pts.length; i++) {
+                        totalLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+                        cumLens.push(totalLen);
+                    }
+                    if (totalLen >= step * 2) {
+                        const tier = rng();
+                        rawTraces.push({
+                            points: pts,
+                            cumLens,
+                            totalLen,
+                            tier,
+                            hasParallel: totalLen > step * 4 && rng() < 0.34
+                        });
+                    }
+                }
+            }
+
+            // Dibujar buses paralelos secundarios y trazos principales
+            sctx.lineCap = 'round';
+            sctx.lineJoin = 'round';
+
+            for (const tr of rawTraces) {
+                if (tr.hasParallel) {
+                    sctx.strokeStyle = theme.traceDim;
+                    sctx.lineWidth = 1.1;
+                    sctx.beginPath();
+                    for (let i = 0; i < tr.points.length; i++) {
+                        const px = tr.points[i].x + 5;
+                        const py = tr.points[i].y + 5;
+                        if (i === 0) sctx.moveTo(px, py);
+                        else sctx.lineTo(px, py);
+                    }
+                    sctx.stroke();
+                }
+
+                if (tr.tier < 0.42) {
+                    sctx.strokeStyle = theme.traceDim;
+                    sctx.lineWidth = 1.25;
+                } else if (tr.tier < 0.84) {
+                    sctx.strokeStyle = theme.traceMid;
+                    sctx.lineWidth = 1.75;
+                } else {
+                    sctx.strokeStyle = theme.traceBright;
+                    sctx.lineWidth = 2.0;
+                }
+
+                sctx.beginPath();
+                sctx.moveTo(tr.points[0].x, tr.points[0].y);
+                for (let i = 1; i < tr.points.length; i++) {
+                    sctx.lineTo(tr.points[i].x, tr.points[i].y);
+                }
+                sctx.stroke();
+
+                // Vías / nodos de soldadura en extremos
+                const ends = [tr.points[0], tr.points[tr.points.length - 1]];
+                for (const pt of ends) {
+                    if (tr.tier > 0.35) {
+                        sctx.fillStyle = theme.bg;
+                        sctx.beginPath();
+                        sctx.arc(pt.x, pt.y, 3.1, 0, Math.PI * 2);
+                        sctx.fill();
+                        sctx.strokeStyle = tr.tier > 0.8 ? theme.traceBright : theme.traceMid;
+                        sctx.lineWidth = 1.4;
+                        sctx.stroke();
+                    } else {
+                        sctx.fillStyle = theme.traceMid;
+                        sctx.beginPath();
+                        sctx.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
+                        sctx.fill();
+                    }
+                }
+            }
+
+            // Dibujar microchips IC encima para bordes limpios
+            for (const chip of chips) {
+                const x = chip.gx * step + 3;
+                const y = chip.gy * step + 3;
+                const cw = chip.cw * step - 6;
+                const ch = chip.ch * step - 6;
+                const cut = 6;
+
+                // Pines metálicos alrededor del chip
+                sctx.strokeStyle = theme.traceMid;
+                sctx.lineWidth = 1.5;
+                const pinSpacing = 9;
+                for (let px = x + 9; px < x + cw - 7; px += pinSpacing) {
+                    sctx.beginPath();
+                    sctx.moveTo(px, y - 5); sctx.lineTo(px, y);
+                    sctx.moveTo(px, y + ch); sctx.lineTo(px, y + ch + 5);
+                    sctx.stroke();
+                }
+                for (let py = y + 9; py < y + ch - 7; py += pinSpacing) {
+                    sctx.beginPath();
+                    sctx.moveTo(x - 5, py); sctx.lineTo(x, py);
+                    sctx.moveTo(x + cw, py); sctx.lineTo(x + cw + 5, py);
+                    sctx.stroke();
+                }
+
+                // Cuerpo octagonal/biselado del chip
+                sctx.fillStyle = theme.chipFill;
+                sctx.strokeStyle = theme.chipBorder;
+                sctx.lineWidth = 1.5;
+                sctx.beginPath();
+                sctx.moveTo(x + cut, y);
+                sctx.lineTo(x + cw - cut, y);
+                sctx.lineTo(x + cw, y + cut);
+                sctx.lineTo(x + cw, y + ch - cut);
+                sctx.lineTo(x + cw - cut, y + ch);
+                sctx.lineTo(x + cut, y + ch);
+                sctx.lineTo(x, y + ch - cut);
+                sctx.lineTo(x, y + cut);
+                sctx.closePath();
+                sctx.fill();
+                sctx.stroke();
+
+                // Detalle interno del circuito del chip
+                sctx.strokeStyle = theme.chipDetail;
+                sctx.lineWidth = 1;
+                sctx.strokeRect(x + 6, y + 6, Math.max(4, cw - 12), Math.max(4, ch - 12));
+
+                // Marca de orientación (pin 1)
+                sctx.fillStyle = theme.traceBright;
+                sctx.beginPath();
+                sctx.arc(x + 11, y + 11, 1.8, 0, Math.PI * 2);
+                sctx.fill();
+            }
+
+            // Viñeta oscura periférica para reforzar el negro principal
+            const vig = sctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.28, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+            vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+            vig.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+            sctx.fillStyle = vig;
+            sctx.fillRect(0, 0, w, h);
+
+            // Guardar trazos más visibles para los pulsos de datos animados
+            bgCircuitPaths = rawTraces.filter(tr => tr.totalLen >= step * 3.2);
+            if (bgCircuitPaths.length === 0) bgCircuitPaths = rawTraces;
+
+            bgPulses = [];
+            const pulseCount = Math.max(10, Math.min(20, Math.floor(bgCircuitPaths.length * 0.32)));
+            for (let i = 0; i < pulseCount; i++) {
+                const p = spawnBgPulse(false);
+                if (p) {
+                    p.dist = Math.random() * bgCircuitPaths[p.pathIdx].totalLen;
+                    bgPulses.push(p);
+                }
+            }
+        }
+
+        function updateAndDrawBackground(dtMs) {
+            if (bgWidth === 0 || bgHeight === 0) return;
+            const theme = getActiveTheme();
+            const dt = dtMs / 1000;
+
+            bgCtx.drawImage(bgStaticCanvas, 0, 0, bgWidth, bgHeight);
+
+            if (bgCircuitPaths.length === 0) return;
+
+            bgCtx.save();
+            bgCtx.lineCap = 'round';
+            bgCtx.lineJoin = 'round';
+
+            for (let i = bgPulses.length - 1; i >= 0; i--) {
+                const p = bgPulses[i];
+                const path = bgCircuitPaths[p.pathIdx];
+                if (!path) {
+                    bgPulses.splice(i, 1);
+                    continue;
+                }
+
+                p.dist += p.dir * p.speed * dt;
+
+                if ((p.dir === 1 && p.dist - p.tailLen > path.totalLen) ||
+                    (p.dir === -1 && p.dist + p.tailLen < 0)) {
+                    if (p.isSurge) {
+                        bgPulses.splice(i, 1);
+                    } else {
+                        const next = spawnBgPulse(false);
+                        if (next) bgPulses[i] = next;
+                    }
+                    continue;
+                }
+
+                const headDist = Math.max(0, Math.min(path.totalLen, p.dist));
+                const tailDist = Math.max(0, Math.min(path.totalLen, p.dist - p.dir * p.tailLen));
+                if (Math.abs(headDist - tailDist) < 1) continue;
+
+                // Estela segmentada con desvanecimiento suave
+                const steps = 5;
+                for (let s = 0; s < steps; s++) {
+                    const t0 = s / steps;
+                    const t1 = (s + 1) / steps;
+                    const d0 = tailDist + (headDist - tailDist) * t0;
+                    const d1 = tailDist + (headDist - tailDist) * t1;
+                    const a = samplePolyline(path, d0);
+                    const b = samplePolyline(path, d1);
+
+                    bgCtx.strokeStyle = theme.pulse;
+                    bgCtx.globalAlpha = p.alpha * t1 * 0.72;
+                    bgCtx.lineWidth = p.isSurge ? 2.6 : 2.0;
+                    bgCtx.beginPath();
+                    bgCtx.moveTo(a.x, a.y);
+                    bgCtx.lineTo(b.x, b.y);
+                    bgCtx.stroke();
+                }
+
+                // Punto luminoso principal del pulso
+                if (p.dist >= 0 && p.dist <= path.totalLen) {
+                    const head = samplePolyline(path, p.dist);
+                    bgCtx.globalAlpha = p.alpha * 0.35;
+                    bgCtx.fillStyle = theme.pulse;
+                    bgCtx.beginPath();
+                    bgCtx.arc(head.x, head.y, p.isSurge ? 5.5 : 4.0, 0, Math.PI * 2);
+                    bgCtx.fill();
+
+                    bgCtx.globalAlpha = Math.min(0.95, p.alpha * 1.15);
+                    bgCtx.fillStyle = theme.pulseCore;
+                    bgCtx.beginPath();
+                    bgCtx.arc(head.x, head.y, p.isSurge ? 2.1 : 1.5, 0, Math.PI * 2);
+                    bgCtx.fill();
+                }
+            }
+
+            bgCtx.restore();
+        }
 
         // ==========================================
         // CONFIGURACIÓN Y PIEZAS DEL TETRIS
@@ -544,6 +1289,10 @@
         let dropInterval = 950;
         let flashRows = [];
         let flashTimer = 0;
+        let pulverizeChunks = [];
+        let pulverizeDust = [];
+        let clearWaves = [];
+        let clearCallouts = [];
         let dropTrail = null;
         let isStarting = false;
 
@@ -609,6 +1358,7 @@
             nextCanvas.height = Math.round(28 * dpr);
             nextCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+            rebuildBackgroundCircuit();
             draw();
             drawNext();
         }
@@ -634,12 +1384,17 @@
             dropCounter = 0;
             flashRows = [];
             flashTimer = 0;
+            pulverizeChunks = [];
+            pulverizeDust = [];
+            clearWaves = [];
+            clearCallouts = [];
             dropTrail = null;
 
             currentPiece = nextFromBag();
             nextPiece = nextFromBag();
 
             setOverlayState('PLAYING');
+            syncAutoBackground();
             updateHUD();
             resizeBoard();
             lastTime = performance.now();
@@ -802,17 +1557,323 @@
             draw();
         }
 
+        // ==========================================
+        // EFECTO PULVERIZADOR AL COMPLETAR LÍNEAS (ESTILO BLOCK BLAST)
+        // ==========================================
+        function spawnLinePulverize(clearedCells, clearedRows, earnedPoints) {
+            const lineCount = clearedRows.length;
+            const theme = getActiveTheme();
+            const boardW = cellW * COLS;
+            const subN = lineCount >= 3 ? 2 : 3;
+            const powerBoost = 1 + (lineCount - 1) * 0.22;
+            const centerCol = (COLS - 1) / 2;
+
+            // 1. Onda luminosa horizontal por cada fila completada
+            for (const row of clearedRows) {
+                clearWaves.push({
+                    y: (row + 0.5) * cellH,
+                    h: cellH,
+                    age: 0,
+                    duration: 240 + lineCount * 25,
+                    accent: lineCount >= 4 ? '#facc15' : theme.accent,
+                    core: '#ffffff'
+                });
+            }
+
+            // 2. Fragmentos sólidos biselados + polvo luminoso por cada bloque
+            for (const cell of clearedCells) {
+                const c = COLORS[cell.type];
+                if (!c) continue;
+                const baseX = cell.col * cellW;
+                const baseY = cell.row * cellH;
+                const subW = cellW / subN;
+                const subH = cellH / subN;
+                const distFromCenter = Math.abs(cell.col - centerCol);
+                const rowDelay = distFromCenter * 13;
+
+                for (let sr = 0; sr < subN; sr++) {
+                    for (let sc = 0; sc < subN; sc++) {
+                        const relX = (sc + 0.5) / subN - 0.5;
+                        const relY = (sr + 0.5) / subN - 0.5;
+                        const sizeJitter = 0.78 + Math.random() * 0.36;
+                        const w = Math.max(4, subW * sizeJitter);
+                        const h = Math.max(4, subH * sizeJitter);
+                        const colSpread = (cell.col - centerCol) * (18 + Math.random() * 14);
+
+                        pulverizeChunks.push({
+                            x: baseX + (sc + 0.5) * subW,
+                            y: baseY + (sr + 0.5) * subH,
+                            w,
+                            h,
+                            vx: (relX * 260 + colSpread + (Math.random() - 0.5) * 145) * powerBoost,
+                            vy: (relY * 140 - (125 + Math.random() * 175)) * powerBoost,
+                            gravity: 860 + Math.random() * 210,
+                            rot: (Math.random() - 0.5) * 0.3,
+                            vRot: (Math.random() - 0.5) * 16,
+                            delay: rowDelay + Math.random() * 18,
+                            age: 0,
+                            life: 580 + Math.random() * 320,
+                            color: c
+                        });
+                    }
+                }
+
+                // Polvo fino y destellos cristalinos (Block Blast sparkle dust)
+                const dustCount = lineCount >= 3 ? 4 : 6;
+                for (let d = 0; d < dustCount; d++) {
+                    const angle = -Math.PI * (0.08 + Math.random() * 0.84);
+                    const speed = (65 + Math.random() * 195) * powerBoost;
+                    const isSpark = Math.random() < 0.42;
+                    pulverizeDust.push({
+                        x: baseX + Math.random() * cellW,
+                        y: baseY + Math.random() * cellH,
+                        vx: Math.cos(angle) * speed + (cell.col - centerCol) * 12,
+                        vy: Math.sin(angle) * speed - 35,
+                        gravity: 160 + Math.random() * 130,
+                        size: isSpark ? (2.6 + Math.random() * 2.8) : (1.8 + Math.random() * 2.4),
+                        isSpark,
+                        delay: rowDelay + Math.random() * 32,
+                        age: 0,
+                        life: 440 + Math.random() * 440,
+                        color: Math.random() < 0.38 ? '#ffffff' : (Math.random() < 0.7 ? c.light : c.main),
+                        twinkleOffset: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            // Limitar cantidad máxima de partículas para mantener 60 FPS en móvil
+            if (pulverizeChunks.length > 360) {
+                pulverizeChunks.splice(0, pulverizeChunks.length - 360);
+            }
+            if (pulverizeDust.length > 260) {
+                pulverizeDust.splice(0, pulverizeDust.length - 260);
+            }
+
+            // 3. Texto flotante de combo/puntaje
+            const avgRow = clearedRows.reduce((acc, r) => acc + r, 0) / lineCount;
+            const labels = ['', `+${earnedPoints}`, `DOBLE +${earnedPoints}`, `TRIPLE +${earnedPoints}`, `¡TETRIS! +${earnedPoints}`];
+            const calloutColor = lineCount >= 4 ? '#facc15' : (lineCount >= 2 ? theme.corner : '#ffffff');
+            clearCallouts.push({
+                text: labels[lineCount] || `+${earnedPoints}`,
+                x: boardW * 0.5,
+                y: Math.max(cellH * 1.4, (avgRow + 0.5) * cellH),
+                age: 0,
+                life: 860,
+                color: calloutColor,
+                accent: theme.accent,
+                big: lineCount >= 2
+            });
+        }
+
+        function updateClearEffects(dtMs) {
+            const dt = dtMs / 1000;
+            const dragChunk = Math.pow(0.986, dtMs / 16.67);
+            const dragDust = Math.pow(0.955, dtMs / 16.67);
+
+            for (let i = clearWaves.length - 1; i >= 0; i--) {
+                const w = clearWaves[i];
+                w.age += dtMs;
+                if (w.age >= w.duration) {
+                    clearWaves.splice(i, 1);
+                }
+            }
+
+            for (let i = pulverizeChunks.length - 1; i >= 0; i--) {
+                const p = pulverizeChunks[i];
+                if (p.delay > 0) {
+                    p.delay -= dtMs;
+                    continue;
+                }
+                p.age += dtMs;
+                if (p.age >= p.life) {
+                    pulverizeChunks.splice(i, 1);
+                    continue;
+                }
+                p.vx *= dragChunk;
+                p.vy += p.gravity * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.rot += p.vRot * dt;
+            }
+
+            for (let i = pulverizeDust.length - 1; i >= 0; i--) {
+                const d = pulverizeDust[i];
+                if (d.delay > 0) {
+                    d.delay -= dtMs;
+                    continue;
+                }
+                d.age += dtMs;
+                if (d.age >= d.life) {
+                    pulverizeDust.splice(i, 1);
+                    continue;
+                }
+                d.vx *= dragDust;
+                d.vy = d.vy * dragDust + d.gravity * dt;
+                d.x += d.vx * dt;
+                d.y += d.vy * dt;
+            }
+
+            for (let i = clearCallouts.length - 1; i >= 0; i--) {
+                const c = clearCallouts[i];
+                c.age += dtMs;
+                if (c.age >= c.life) {
+                    clearCallouts.splice(i, 1);
+                    continue;
+                }
+                c.y -= 42 * dt;
+            }
+        }
+
+        function drawClearEffects(boardW) {
+            // 1. Ondas luminosas de impacto horizontal
+            for (const w of clearWaves) {
+                const t = Math.min(1, w.age / w.duration);
+                const easeOut = 1 - Math.pow(1 - t, 3);
+                const alpha = Math.max(0, 1 - easeOut);
+                const beamH = Math.max(2, w.h * (1.28 * (1 - t * 0.92)));
+                const halfH = beamH * 0.5;
+
+                ctx.save();
+                const grad = ctx.createLinearGradient(0, w.y - halfH, 0, w.y + halfH);
+                grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+                grad.addColorStop(0.25, w.accent);
+                grad.addColorStop(0.5, w.core);
+                grad.addColorStop(0.75, w.accent);
+                grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+                ctx.globalAlpha = alpha * 0.85;
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, w.y - halfH, boardW, beamH);
+
+                // Línea láser central nítida
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, w.y - Math.max(1, beamH * 0.12), boardW, Math.max(2, beamH * 0.24));
+                ctx.restore();
+            }
+
+            // 2. Fragmentos sólidos biselados pulverizados
+            for (const p of pulverizeChunks) {
+                if (p.delay > 0) {
+                    // Breve destello previo antes de estallar
+                    ctx.save();
+                    ctx.globalAlpha = 0.85;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(p.x - p.w * 0.5, p.y - p.h * 0.5, p.w, p.h);
+                    ctx.restore();
+                    continue;
+                }
+
+                const t = p.age / p.life;
+                const popScale = t < 0.14
+                    ? (1 + (t / 0.14) * 0.18)
+                    : Math.max(0.1, 1.18 * (1 - Math.pow((t - 0.14) / 0.86, 1.45)));
+                const alpha = t < 0.6 ? 1 : Math.max(0, 1 - (t - 0.6) / 0.4);
+                const flash = t < 0.15 ? (1 - t / 0.15) * 0.82 : 0;
+
+                const sw = p.w * popScale;
+                const sh = p.h * popScale;
+                const hw = sw * 0.5;
+                const hh = sh * 0.5;
+                const edge = Math.max(1.2, Math.min(sw, sh) * 0.22);
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.globalAlpha = alpha;
+
+                // Cuerpo principal del fragmento
+                ctx.fillStyle = p.color.main;
+                ctx.fillRect(-hw, -hh, sw, sh);
+
+                // Bisel superior e izquierdo brillante
+                ctx.fillStyle = p.color.light;
+                ctx.fillRect(-hw, -hh, sw, edge);
+                ctx.fillRect(-hw, -hh, edge, sh);
+
+                // Bisel inferior y derecho oscuro
+                ctx.fillStyle = p.color.dark;
+                ctx.fillRect(-hw, hh - edge, sw, edge);
+                ctx.fillRect(hw - edge, -hh, edge, sh);
+
+                // Destello blanco inicial de fractura
+                if (flash > 0.02) {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${flash})`;
+                    ctx.fillRect(-hw, -hh, sw, sh);
+                }
+
+                ctx.restore();
+            }
+
+            // 3. Polvo luminoso y destellos de 4 puntas
+            for (const d of pulverizeDust) {
+                if (d.delay > 0) continue;
+                const t = d.age / d.life;
+                const twinkle = 0.65 + 0.35 * Math.sin(d.age * 0.028 + d.twinkleOffset);
+                const alpha = Math.max(0, (1 - Math.pow(t, 1.4)) * twinkle);
+                const sz = d.size * (1 - t * 0.45);
+
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = d.color;
+                if (d.isSpark) {
+                    ctx.translate(d.x, d.y);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -sz * 1.45);
+                    ctx.lineTo(sz * 0.36, -sz * 0.36);
+                    ctx.lineTo(sz * 1.45, 0);
+                    ctx.lineTo(sz * 0.36, sz * 0.36);
+                    ctx.lineTo(0, sz * 1.45);
+                    ctx.lineTo(-sz * 0.36, sz * 0.36);
+                    ctx.lineTo(-sz * 1.45, 0);
+                    ctx.lineTo(-sz * 0.36, -sz * 0.36);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(d.x - sz * 0.5, d.y - sz * 0.5, sz, sz);
+                }
+                ctx.restore();
+            }
+
+            // 4. Texto flotante de puntaje/combo
+            for (const c of clearCallouts) {
+                const t = c.age / c.life;
+                const scale = t < 0.16
+                    ? (0.55 + (t / 0.16) * 0.63)
+                    : (t < 0.3 ? (1.18 - ((t - 0.16) / 0.14) * 0.18) : 1.0);
+                const alpha = t < 0.62 ? 1 : Math.max(0, 1 - (t - 0.62) / 0.38);
+
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.scale(scale, scale);
+                ctx.globalAlpha = alpha;
+                ctx.font = `900 ${c.big ? Math.max(18, Math.round(cellW * 0.62)) : Math.max(15, Math.round(cellW * 0.48))}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = 'rgba(2, 4, 10, 0.92)';
+                ctx.strokeText(c.text, 0, 0);
+                ctx.fillStyle = c.color;
+                ctx.fillText(c.text, 0, 0);
+                ctx.restore();
+            }
+        }
+
         function clearLines() {
             const cleared = [];
+            const clearedCells = [];
             for (let r = ROWS - 1; r >= 0; r--) {
                 if (grid[r].every(cell => cell !== null)) {
                     cleared.push(r);
+                    for (let c = 0; c < COLS; c++) {
+                        clearedCells.push({ col: c, row: r, type: grid[r][c] });
+                    }
                 }
             }
 
             if (cleared.length > 0) {
                 flashRows = [...cleared];
-                flashTimer = 150;
+                flashTimer = 140;
 
                 for (const rIdx of cleared) {
                     grid.splice(rIdx, 1);
@@ -822,11 +1883,15 @@
                 }
 
                 const pts = [0, 100, 300, 500, 800];
-                score += pts[cleared.length] * level;
+                const earnedPoints = pts[cleared.length] * level;
+                score += earnedPoints;
                 lines += cleared.length;
                 level = Math.floor(lines / 10) + 1;
                 dropInterval = Math.max(90, 950 * Math.pow(0.84, level - 1));
 
+                spawnLinePulverize(clearedCells, cleared, earnedPoints);
+                triggerCircuitSurge(cleared.length);
+                syncAutoBackground();
                 SFX.clear(cleared.length);
                 updateHUD();
             }
@@ -903,13 +1968,15 @@
         function draw() {
             const boardW = cellW * COLS;
             const boardH = cellH * ROWS;
+            const theme = getActiveTheme();
 
-            // Fondo profundo del área de juego con ligero contraste respecto al exterior
-            ctx.fillStyle = '#090d16';
+            // Velo negro translúcido para dejar ver los circuitos oscuros cyberpunk de fondo con alto contraste
+            ctx.clearRect(0, 0, boardW, boardH);
+            ctx.fillStyle = theme.boardVeil;
             ctx.fillRect(0, 0, boardW, boardH);
 
             // Relleno sutil por celda vacía para que los límites y la grilla sean bien legibles
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.016)';
             for (let r = 0; r < ROWS; r++) {
                 for (let c = 0; c < COLS; c++) {
                     if ((r + c) % 2 === 0) {
@@ -919,7 +1986,7 @@
             }
 
             // Cuadrícula guía interna con contraste sutil pero nítido
-            ctx.strokeStyle = 'rgba(0, 240, 255, 0.11)';
+            ctx.strokeStyle = theme.gridLine;
             ctx.lineWidth = 1;
             for (let c = 1; c < COLS; c++) {
                 const gx = Math.round(c * cellW) + 0.5;
@@ -937,12 +2004,12 @@
             }
 
             // Marco interior luminoso y marcas de esquina dentro del canvas
-            ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
+            ctx.strokeStyle = theme.innerFrame;
             ctx.lineWidth = 1.5;
             ctx.strokeRect(0.75, 0.75, boardW - 1.5, boardH - 1.5);
 
             const cornerLen = Math.max(8, Math.min(cellW, cellH) * 0.4);
-            ctx.strokeStyle = '#67e8f9';
+            ctx.strokeStyle = theme.corner;
             ctx.lineWidth = 2.5;
             ctx.beginPath();
             // Esquina superior izquierda
@@ -964,9 +2031,9 @@
                 }
             }
 
-            // Destello al completar filas
+            // Destello suave inicial al completar filas
             if (flashTimer > 0 && flashRows.length > 0) {
-                ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.65, flashTimer / 200)})`;
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.45, flashTimer / 260)})`;
                 for (const r of flashRows) {
                     ctx.fillRect(0, r * cellH, boardW, cellH);
                 }
@@ -1015,6 +2082,11 @@
                     }
                 }
             }
+
+            // Efecto pulverizador estilo Block Blast por encima del tablero
+            if (clearWaves.length > 0 || pulverizeChunks.length > 0 || pulverizeDust.length > 0 || clearCallouts.length > 0) {
+                drawClearEffects(boardW);
+            }
         }
 
         function drawNext() {
@@ -1057,8 +2129,12 @@
         // BUCLE DE ANIMACIÓN CONTINUO
         // ==========================================
         function gameLoop(time = 0) {
-            const dt = time - lastTime;
+            const rawDt = time - lastTime;
             lastTime = time;
+            const dt = Math.min(100, Math.max(0, rawDt));
+
+            // Animación continua de los circuitos cyberpunk de fondo
+            updateAndDrawBackground(dt);
 
             if (gameState === 'PLAYING') {
                 dropCounter += dt;
@@ -1076,6 +2152,10 @@
                     if (dropTrail.timer <= 0) dropTrail = null;
                 }
 
+                updateClearEffects(dt);
+                draw();
+            } else if (clearWaves.length > 0 || pulverizeChunks.length > 0 || pulverizeDust.length > 0 || clearCallouts.length > 0) {
+                updateClearEffects(dt);
                 draw();
             }
 
@@ -1229,6 +2309,7 @@
         // Preparamos una pieza visible de fondo y arrancamos el loop desde el segundo cero
         currentPiece = nextFromBag();
         nextPiece = nextFromBag();
+        applyThemeAccents();
         resizeBoard();
         updateMusicButton();
         lastTime = performance.now();
