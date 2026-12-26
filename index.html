@@ -132,8 +132,8 @@
         }
 
         .hud-btn {
-            width: 32px;
-            height: 32px;
+            width: 34px;
+            height: 34px;
             border-radius: 6px;
             background: rgba(255, 255, 255, 0.06);
             border: 1px solid var(--accent-border);
@@ -145,26 +145,9 @@
             transition: border-color 0.3s ease, background 0.2s ease, transform 0.1s ease;
         }
 
-        .hud-btn svg {
-            width: 17px;
-            height: 17px;
-            display: block;
-            pointer-events: none;
-        }
-
         .hud-btn:active {
             transform: scale(0.92);
             background: rgba(0, 240, 255, 0.2);
-        }
-
-        @media (max-width: 390px) {
-            .top-hud { padding: 0 6px; }
-            .hud-stats { gap: 7px; }
-            .stat-val { font-size: 13px; }
-            .hud-right { gap: 4px; }
-            .hud-btn { width: 29px; height: 29px; font-size: 13px; }
-            .next-box { height: 29px; padding: 2px 4px; }
-            .next-box span { display: none; }
         }
 
         /* Contenedor principal del tablero estático y sin sacudidas */
@@ -363,13 +346,6 @@
                 <span>Sig</span>
                 <canvas id="next-canvas" width="28" height="28"></canvas>
             </div>
-            <button type="button" id="btn-bg" class="hud-btn" onclick="cycleBackground()" aria-label="Cambiar fondo circuito" title="Fondo circuito">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="7" y="7" width="10" height="10" rx="2"/>
-                    <rect x="10" y="10" width="4" height="4" fill="currentColor" stroke="none"/>
-                    <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>
-                </svg>
-            </button>
             <button type="button" id="btn-music" class="hud-btn" onclick="toggleMusic()" aria-label="Música">🎵</button>
             <button type="button" id="btn-sound" class="hud-btn" onclick="toggleSound()" aria-label="Efectos de sonido">🔊</button>
             <button type="button" id="btn-pause" class="hud-btn" onclick="togglePause()" aria-label="Pausa">⏸</button>
@@ -739,10 +715,6 @@
             }
         ];
 
-        const BG_MODES = [...BG_THEMES.map(t => t.id), 'auto'];
-        let bgMode = localStorage.getItem('tetris_bg_theme_v1') || 'cyber-blue';
-        if (!BG_MODES.includes(bgMode)) bgMode = 'cyber-blue';
-
         const bgCanvas = document.getElementById('bg-canvas');
         const bgCtx = bgCanvas.getContext('2d');
         const bgStaticCanvas = document.createElement('canvas');
@@ -752,7 +724,7 @@
         let bgHeight = 0;
         let bgCircuitPaths = [];
         let bgPulses = [];
-        let bgLastRenderedThemeId = null;
+        let bgLastRenderedLevel = null;
         let bgToastTimer = null;
 
         function createSeededRng(seed) {
@@ -766,10 +738,8 @@
         }
 
         function getActiveTheme() {
-            if (bgMode === 'auto') {
-                return BG_THEMES[(Math.max(1, level) - 1) % BG_THEMES.length];
-            }
-            return BG_THEMES.find(t => t.id === bgMode) || BG_THEMES[0];
+            const currentLvl = typeof level === 'number' ? Math.max(1, level) : 1;
+            return BG_THEMES[(currentLvl - 1) % BG_THEMES.length];
         }
 
         function applyThemeAccents() {
@@ -778,13 +748,6 @@
             root.setProperty('--accent', theme.accent);
             root.setProperty('--accent-glow', theme.accentGlow);
             root.setProperty('--accent-border', theme.accentBorder);
-
-            const bgBtn = document.getElementById('btn-bg');
-            if (bgBtn) {
-                bgBtn.style.color = theme.corner;
-                const label = bgMode === 'auto' ? `Auto (${theme.name})` : theme.name;
-                bgBtn.title = 'Fondo circuito: ' + label;
-            }
         }
 
         function showBgToast(text) {
@@ -795,33 +758,17 @@
             if (bgToastTimer) clearTimeout(bgToastTimer);
             bgToastTimer = setTimeout(() => {
                 toast.classList.remove('visible');
-            }, 1650);
+            }, 1800);
         }
 
-        function cycleBackground() {
-            const bgBtn = document.getElementById('btn-bg');
-            if (bgBtn) bgBtn.blur();
-            const idx = BG_MODES.indexOf(bgMode);
-            bgMode = BG_MODES[(idx + 1) % BG_MODES.length];
-            localStorage.setItem('tetris_bg_theme_v1', bgMode);
+        function syncLevelBackground(announce = false) {
+            const currentLvl = Math.max(1, level);
+            if (currentLvl === bgLastRenderedLevel) return;
             const theme = getActiveTheme();
             applyThemeAccents();
             rebuildBackgroundCircuit(true);
-            draw();
-            const label = bgMode === 'auto'
-                ? `CIRCUITO // AUTO (${theme.name})`
-                : `CIRCUITO // ${theme.name}`;
-            showBgToast(label);
-            if (soundEnabled) playTone(520, 'sine', 0.05, 0.04, 680);
-        }
-
-        function syncAutoBackground() {
-            if (bgMode !== 'auto') return;
-            const theme = getActiveTheme();
-            if (theme.id !== bgLastRenderedThemeId) {
-                applyThemeAccents();
-                rebuildBackgroundCircuit(true);
-                showBgToast(`CIRCUITO // ${theme.name}`);
+            if (announce) {
+                showBgToast(`NIVEL ${currentLvl} // ${theme.name}`);
             }
         }
 
@@ -871,18 +818,19 @@
         }
 
         function rebuildBackgroundCircuit(force = false) {
+            const currentLvl = typeof level === 'number' ? Math.max(1, level) : 1;
             const theme = getActiveTheme();
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             const w = window.innerWidth;
             const h = window.innerHeight;
 
-            if (!force && w === bgWidth && h === bgHeight && bgLastRenderedThemeId === theme.id) {
+            if (!force && w === bgWidth && h === bgHeight && bgLastRenderedLevel === currentLvl) {
                 return;
             }
 
             bgWidth = w;
             bgHeight = h;
-            bgLastRenderedThemeId = theme.id;
+            bgLastRenderedLevel = currentLvl;
 
             bgCanvas.width = Math.round(w * dpr);
             bgCanvas.height = Math.round(h * dpr);
@@ -893,7 +841,9 @@
             bgStaticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
             const sctx = bgStaticCtx;
-            const rng = createSeededRng(theme.seed ^ (Math.round(w / 40) * 7919) ^ (Math.round(h / 40) * 104729));
+            const rng = createSeededRng(
+                theme.seed ^ Math.imul(currentLvl, 2654435761) ^ (Math.round(w / 40) * 7919) ^ (Math.round(h / 40) * 104729)
+            );
 
             // 1. Fondo negro principal con profundidad radial muy oscura
             sctx.fillStyle = theme.bg;
@@ -1394,7 +1344,7 @@
             nextPiece = nextFromBag();
 
             setOverlayState('PLAYING');
-            syncAutoBackground();
+            syncLevelBackground(false);
             updateHUD();
             resizeBoard();
             lastTime = performance.now();
@@ -1884,14 +1834,15 @@
 
                 const pts = [0, 100, 300, 500, 800];
                 const earnedPoints = pts[cleared.length] * level;
+                const prevLevel = level;
                 score += earnedPoints;
                 lines += cleared.length;
                 level = Math.floor(lines / 10) + 1;
                 dropInterval = Math.max(90, 950 * Math.pow(0.84, level - 1));
 
+                syncLevelBackground(level > prevLevel);
                 spawnLinePulverize(clearedCells, cleared, earnedPoints);
                 triggerCircuitSurge(cleared.length);
-                syncAutoBackground();
                 SFX.clear(cleared.length);
                 updateHUD();
             }
