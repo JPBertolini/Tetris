@@ -150,6 +150,30 @@
             background: rgba(0, 240, 255, 0.2);
         }
 
+        .hud-track-btn {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            color: var(--accent);
+        }
+
+        @media (max-width: 390px) {
+            .hud-stats {
+                gap: 7px;
+            }
+            .hud-right {
+                gap: 4px;
+            }
+            .hud-btn {
+                width: 30px;
+                height: 30px;
+                font-size: 13px;
+            }
+            .hud-track-btn {
+                font-size: 10px;
+            }
+        }
+
         /* Contenedor principal del tablero estático y sin sacudidas */
         .game-container {
             position: fixed;
@@ -347,6 +371,7 @@
                 <canvas id="next-canvas" width="28" height="28"></canvas>
             </div>
             <button type="button" id="btn-music" class="hud-btn" onclick="toggleMusic()" aria-label="Música">🎵</button>
+            <button type="button" id="btn-track" class="hud-btn hud-track-btn" onclick="toggleMusicTrack()" aria-label="Cambiar pista de música">T2</button>
             <button type="button" id="btn-sound" class="hud-btn" onclick="toggleSound()" aria-label="Efectos de sonido">🔊</button>
             <button type="button" id="btn-pause" class="hud-btn" onclick="togglePause()" aria-label="Pausa">⏸</button>
         </div>
@@ -398,19 +423,26 @@
         };
 
         // ==========================================
-        // AUDIO: MÚSICA (track-1.mp3) + SFX (sintetizador)
+        // AUDIO: MÚSICA (track-2.mp3 principal / track-1.mp3 opcional) + SFX (sintetizador)
         // ==========================================
-        const MUSIC_TRACK_URL = 'track-1.mp3';
+        const MUSIC_TRACKS = {
+            'track-2': { id: 'track-2', url: 'track-2.mp3', label: 'Track 2', shortLabel: 'T2' },
+            'track-1': { id: 'track-1', url: 'track-1.mp3', label: 'Track 1', shortLabel: 'T1' },
+        };
+        const DEFAULT_MUSIC_TRACK = 'track-2';
         const MUSIC_GAIN = 0.32;
 
         let audioCtx = null;
         let soundEnabled = true;
         let musicEnabled = localStorage.getItem('tetris_music_v1') !== '0';
+        const savedMusicTrack = localStorage.getItem('tetris_music_track_v1');
+        let currentMusicTrack = MUSIC_TRACKS[savedMusicTrack] ? savedMusicTrack : DEFAULT_MUSIC_TRACK;
 
-        let musicBuffer = null;
+        const musicBuffers = {};
+        const musicLoadPromises = {};
         let musicSource = null;
+        let playingMusicTrack = null;
         let musicGainNode = null;
-        let musicLoadPromise = null;
 
         function initAudio() {
             try {
@@ -429,27 +461,28 @@
             } catch (e) {}
         }
 
-        function ensureMusicLoaded() {
-            if (musicBuffer) return Promise.resolve(musicBuffer);
-            if (musicLoadPromise) return musicLoadPromise;
+        function ensureMusicLoaded(trackId = currentMusicTrack) {
+            const track = MUSIC_TRACKS[trackId] || MUSIC_TRACKS[DEFAULT_MUSIC_TRACK];
+            if (musicBuffers[track.id]) return Promise.resolve(musicBuffers[track.id]);
+            if (musicLoadPromises[track.id]) return musicLoadPromises[track.id];
             initAudio();
             if (!audioCtx) return Promise.reject(new Error('No AudioContext'));
-            musicLoadPromise = fetch(MUSIC_TRACK_URL)
+            musicLoadPromises[track.id] = fetch(track.url)
                 .then((res) => {
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     return res.arrayBuffer();
                 })
                 .then((ab) => audioCtx.decodeAudioData(ab))
                 .then((buf) => {
-                    musicBuffer = buf;
+                    musicBuffers[track.id] = buf;
                     return buf;
                 })
                 .catch((err) => {
-                    musicLoadPromise = null;
-                    console.warn('No se pudo cargar la música:', err);
+                    musicLoadPromises[track.id] = null;
+                    console.warn('No se pudo cargar la música (' + track.url + '):', err);
                     throw err;
                 });
-            return musicLoadPromise;
+            return musicLoadPromises[track.id];
         }
 
         function stopMusic() {
@@ -462,36 +495,51 @@
                 musicSource.disconnect();
             } catch (e) {}
             musicSource = null;
+            playingMusicTrack = null;
         }
 
-        function startMusic() {
-            if (!musicEnabled || !musicBuffer || !audioCtx) return;
+        function startMusic(trackId = currentMusicTrack) {
+            const buffer = musicBuffers[trackId];
+            if (!musicEnabled || !buffer || !audioCtx) return;
             stopMusic();
             musicSource = audioCtx.createBufferSource();
-            musicSource.buffer = musicBuffer;
+            musicSource.buffer = buffer;
             musicSource.loop = true;
             musicSource.connect(musicGainNode);
             musicSource.start(0);
+            playingMusicTrack = trackId;
         }
 
         function syncMusicPlayback() {
-            if (!musicEnabled || !musicBuffer) {
+            const buffer = musicBuffers[currentMusicTrack];
+            if (!musicEnabled || !buffer) {
                 stopMusic();
                 return;
             }
             if (gameState === 'PLAYING') {
-                if (!musicSource) startMusic();
+                if (!musicSource || playingMusicTrack !== currentMusicTrack) {
+                    startMusic(currentMusicTrack);
+                }
             } else {
                 stopMusic();
             }
         }
 
         function updateMusicButton() {
+            const track = MUSIC_TRACKS[currentMusicTrack] || MUSIC_TRACKS[DEFAULT_MUSIC_TRACK];
+            const otherTrack = currentMusicTrack === 'track-2' ? MUSIC_TRACKS['track-1'] : MUSIC_TRACKS['track-2'];
             const btn = document.getElementById('btn-music');
             if (btn) {
                 btn.textContent = musicEnabled ? '🎵' : '🔕';
                 btn.style.opacity = musicEnabled ? '1' : '0.85';
-                btn.title = musicEnabled ? 'Música: activada' : 'Música: desactivada';
+                btn.title = musicEnabled ? `Música: activada (${track.label})` : `Música: desactivada (${track.label})`;
+            }
+            const trackBtn = document.getElementById('btn-track');
+            if (trackBtn) {
+                trackBtn.textContent = track.shortLabel;
+                trackBtn.style.opacity = musicEnabled ? '1' : '0.55';
+                trackBtn.title = `Pista: ${track.label} (tocar para cambiar a ${otherTrack.label})`;
+                trackBtn.setAttribute('aria-label', `Pista actual ${track.label}, cambiar a ${otherTrack.label}`);
             }
         }
 
@@ -500,11 +548,27 @@
             localStorage.setItem('tetris_music_v1', musicEnabled ? '1' : '0');
             updateMusicButton();
             if (musicEnabled) {
-                ensureMusicLoaded()
+                ensureMusicLoaded(currentMusicTrack)
                     .then(() => syncMusicPlayback())
                     .catch(() => {});
             } else {
                 stopMusic();
+            }
+        }
+
+        function toggleMusicTrack() {
+            currentMusicTrack = currentMusicTrack === 'track-2' ? 'track-1' : 'track-2';
+            localStorage.setItem('tetris_music_track_v1', currentMusicTrack);
+            updateMusicButton();
+            const track = MUSIC_TRACKS[currentMusicTrack];
+            if (gameState === 'PLAYING') {
+                showBgToast(`MÚSICA // ${track.label.toUpperCase()}`);
+            }
+            if (musicEnabled) {
+                stopMusic();
+                ensureMusicLoaded(currentMusicTrack)
+                    .then(() => syncMusicPlayback())
+                    .catch(() => {});
             }
         }
 
