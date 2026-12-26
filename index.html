@@ -58,14 +58,15 @@
             position: fixed;
             top: 0;
             left: 0;
-            width: 100vw;
+            width: 100%;
             height: 44px;
             background: rgba(4, 6, 11, 0.82);
             border-bottom: 1px solid var(--accent-border);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 8px;
+            gap: 6px;
+            padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
             z-index: 500;
             backdrop-filter: blur(8px);
             transition: border-color 0.35s ease;
@@ -75,6 +76,8 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            min-width: 0;
+            flex-shrink: 1;
         }
 
         .stat-box {
@@ -89,6 +92,7 @@
             letter-spacing: 0.8px;
             color: #94a3b8;
             font-weight: 700;
+            white-space: nowrap;
         }
 
         .stat-val {
@@ -96,6 +100,7 @@
             font-weight: 800;
             font-variant-numeric: tabular-nums;
             color: #00f0ff;
+            white-space: nowrap;
         }
 
         #val-level { color: #facc15; }
@@ -105,24 +110,19 @@
             display: flex;
             align-items: center;
             gap: 5px;
+            flex-shrink: 0;
         }
 
         .next-box {
             display: flex;
             align-items: center;
-            gap: 4px;
+            justify-content: center;
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 6px;
-            padding: 2px 5px;
+            padding: 2px 4px;
             height: 34px;
-        }
-
-        .next-box span {
-            font-size: 9px;
-            font-weight: 700;
-            color: #94a3b8;
-            text-transform: uppercase;
+            flex-shrink: 0;
         }
 
         #next-canvas {
@@ -142,6 +142,7 @@
             align-items: center;
             justify-content: center;
             font-size: 14px;
+            flex-shrink: 0;
             transition: border-color 0.3s ease, background 0.2s ease, transform 0.1s ease;
         }
 
@@ -157,12 +158,31 @@
             color: var(--accent);
         }
 
-        @media (max-width: 390px) {
+        @media (max-width: 460px) {
+            .top-hud {
+                padding: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+                gap: 4px;
+            }
             .hud-stats {
                 gap: 7px;
             }
+            .stat-label {
+                font-size: 8px;
+                letter-spacing: 0.4px;
+            }
+            .stat-val {
+                font-size: 13px;
+            }
             .hud-right {
                 gap: 4px;
+            }
+            .next-box {
+                height: 30px;
+                padding: 2px 4px;
+            }
+            #next-canvas {
+                width: 24px;
+                height: 24px;
             }
             .hud-btn {
                 width: 30px;
@@ -171,6 +191,20 @@
             }
             .hud-track-btn {
                 font-size: 10px;
+            }
+        }
+
+        @media (max-width: 350px) {
+            .hud-stats {
+                gap: 5px;
+            }
+            .hud-right {
+                gap: 3px;
+            }
+            .hud-btn {
+                width: 28px;
+                height: 28px;
+                font-size: 12px;
             }
         }
 
@@ -366,8 +400,7 @@
         </div>
 
         <div class="hud-right">
-            <div class="next-box">
-                <span>Sig</span>
+            <div class="next-box" aria-label="Siguiente pieza" title="Siguiente pieza">
                 <canvas id="next-canvas" width="28" height="28"></canvas>
             </div>
             <button type="button" id="btn-music" class="hud-btn" onclick="toggleMusic()" aria-label="Música">🎵</button>
