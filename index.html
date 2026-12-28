@@ -1342,6 +1342,8 @@
         let lastTime = 0;
         let dropCounter = 0;
         let dropInterval = 950;
+        const LOCK_DELAY = 950;
+        let lockCounter = 0;
         let flashRows = [];
         let flashTimer = 0;
         let pulverizeChunks = [];
@@ -1437,6 +1439,7 @@
             lines = 0;
             dropInterval = 950;
             dropCounter = 0;
+            lockCounter = 0;
             flashRows = [];
             flashTimer = 0;
             pulverizeChunks = [];
@@ -1531,6 +1534,10 @@
             }
         }
 
+        function isGrounded() {
+            return Boolean(currentPiece) && !isValid(currentPiece.matrix, currentPiece.x, currentPiece.y + 1);
+        }
+
         function softDrop(manual = false) {
             if (gameState !== 'PLAYING' || !currentPiece) return false;
             if (isValid(currentPiece.matrix, currentPiece.x, currentPiece.y + 1)) {
@@ -1541,12 +1548,11 @@
                     SFX.softDrop();
                 }
                 dropCounter = 0;
+                lockCounter = 0;
                 draw();
                 return true;
-            } else {
-                lockPiece();
-                return false;
             }
+            return false;
         }
 
         function hardDrop() {
@@ -1598,6 +1604,9 @@
                     grid[by][bx] = type;
                 }
             }
+
+            dropCounter = 0;
+            lockCounter = 0;
 
             SFX.lock();
             clearLines();
@@ -2193,9 +2202,16 @@
             updateAndDrawBackground(dt);
 
             if (gameState === 'PLAYING') {
-                dropCounter += dt;
-                if (dropCounter >= dropInterval) {
-                    softDrop(false);
+                if (isGrounded()) {
+                    lockCounter += dt;
+                    if (lockCounter >= LOCK_DELAY) {
+                        lockPiece();
+                    }
+                } else {
+                    dropCounter += dt;
+                    if (dropCounter >= dropInterval) {
+                        softDrop(false);
+                    }
                 }
 
                 if (flashTimer > 0) {
